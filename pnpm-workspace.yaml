@@ -15,3 +15,11 @@ allowBuilds:
 # Đính kèm File của Zalo) thay vì zca-js tự đoán theo đuôi tên file. Lên bản mới phải vá lại phần này.
 patchedDependencies:
   zca-js@2.2.0: patches/zca-js@2.2.0.patch
+
+# Bản vá bảo mật: ép thư viện gián tiếp lên bản đã sửa lỗ hổng (GHSA trong docs/ban-va-bao-mat.md)
+overrides:
+  cross-spawn: ^7.1.1
+  semver: ^7.8.6
+  ws: ^8.23.0
+  "@hono/node-server": ^2.1.13
+  hono: ^4.13.28

@@ -72,7 +72,7 @@ export function registerForwardMessageTool(server: McpServer, ctx: SendToolConte
         thread_ids: z.array(z.string().min(1).max(64)).min(1).max(MAX_FORWARD_TARGETS),
         note: z.string().min(1).max(MAX_TEXT_LENGTH).optional().describe(`Lời nhắn gửi kèm SAU tin chuyển tiếp. ${FORMAT_HELP}`),
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     },
     safeToolHandler((a) => forwardMessageTool(ctx, a)),
   );

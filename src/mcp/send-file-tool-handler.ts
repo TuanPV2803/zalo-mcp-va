@@ -1,4 +1,4 @@
-import { resolveDataDir } from "../config/account-paths.js";
+import { resolveDataDir, resolveSendFilesDir } from "../config/account-paths.js";
 import { enqueueSingle, READ_ONLY_ERROR } from "../outbox/enqueue-outbox-request.js";
 import { resolveOutboxFiles } from "../outbox/resolve-outbox-files.js";
 import { stageFilesForLater, sweepStagedFiles } from "../outbox/stage-scheduled-outbox-files.js";
@@ -40,7 +40,7 @@ export async function sendFileTool(ctx: SendToolContext, args: SendFileArgs): Pr
   if (!ctx.mediaRoot) return toolError("Chưa có nick Zalo nào để gửi file.");
   const resolved = resolveOutboxFiles(
     ctx.db,
-    { mediaRoot: ctx.mediaRoot, dataDir: resolveDataDir(ctx.env) },
+    { mediaRoot: ctx.mediaRoot, dataDir: resolveDataDir(ctx.env), sendDir: resolveSendFilesDir(ctx.env) },
     { paths: args.file_paths, attachmentIds: args.attachment_ids },
   );
   if ("error" in resolved) return toolError(resolved.error);

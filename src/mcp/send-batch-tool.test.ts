@@ -24,7 +24,7 @@ function setup() {
   const db = openArchiveDatabase(":memory:");
   for (const id of ["u-lan", "u-binh"]) upsertMessage(db, sampleMessage({ msgId: id, threadId: id, senderId: id }), { source: "live", receivedAt: NOW.toISOString() });
   const outboxFilesDir = path.join(dataDir, "accounts", "1", "outbox-files");
-  const ctx = { db, env: parseEnv({ DATA_DIR: dataDir }), readOnly: false, now: () => NOW, mediaRoot, outboxFilesDir };
+  const ctx = { db, env: parseEnv({ DATA_DIR: dataDir, SEND_FILES_DIR: root }), readOnly: false, now: () => NOW, mediaRoot, outboxFilesDir };
   return { db, ctx, poster, outboxFilesDir };
 }
 

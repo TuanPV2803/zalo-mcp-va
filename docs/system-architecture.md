@@ -220,7 +220,7 @@ Thao tác trên một tin ở dashboard (rê chuột: Trả lời, Chia sẻ, Th
 
 Gửi file (lệnh MCP `send_file`, người dùng chốt 2026-11-09): Claude chỉ gửi khi được bảo, liệt kê người nhận + file + chữ và
 chờ đồng ý; lệnh đánh dấu phá hủy nên Claude Code / Desktop hỏi duyệt mỗi lần. `outbox/resolve-outbox-files.ts` nhận đường
-dẫn tuyệt đối hoặc số đính kèm trong kho, kiểm (có thật, có đuôi, <= 500 MB, tối đa 10 file), chặn cứng file bí mật
+dẫn tuyệt đối trong thư mục gửi đi (`SEND_FILES_DIR`, mặc định `data/gui-di`) hoặc số đính kèm trong kho, kiểm (có thật, có đuôi, <= 500 MB, tối đa 10 file), chặn cứng file bí mật
 (`blocked-secret-files.ts`: .env, khóa, chứng chỉ, kho mật khẩu, thư mục .ssh / .aws...) và dữ liệu nội bộ của kho (mọi thứ
 trong DATA_DIR trừ thư mục media), lưu `outbox.files_json` (migration 30). Daemon (`daemon/start-outbox-sender.ts`) đọc file
 thành dữ liệu + tên gốc + cỡ ảnh (`media/image-dimensions.ts`) - không đưa đường dẫn vì zca-js tách tên file theo "/" (sai với
@@ -385,7 +385,7 @@ Chạy trong tiến trình daemon (`src/dashboard`), phục vụ `web/dist`. H�
 - Route kho / gửi / cài đặt / media dựng riêng cho từng nick (một lần), mỗi yêu cầu đi vào bộ route
   của nick đang dùng; chưa có nick thì 409.
 
-Khóa mã hóa cookie tự sinh (`data/app-secrets.json`); máy chạy bản cũ thì lấy
+Khóa mã hóa cookie tự sinh (`data/app-secrets.json`, trên Windows bọc bằng DPAPI); máy chạy bản cũ thì lấy
 `CREDENTIALS_ENCRYPTION_KEY` trong `.env` một lần. Danh sách nick dựng từ các thư mục
 `data/accounts/*` có sẵn nếu chưa có `accounts.json`.
 

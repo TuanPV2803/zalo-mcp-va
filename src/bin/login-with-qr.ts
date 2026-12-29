@@ -10,6 +10,7 @@ import { accountPaths, resolveDataDir } from "../config/account-paths.js";
 import { loadOrCreateAppSecrets } from "../config/app-secrets-store.js";
 import { getEnv } from "../config/env.js";
 import { acquireSingleInstanceLock } from "../shared/single-instance-lock.js";
+import { platformSecretProtector } from "../shared/windows-dpapi-key-protector.js";
 import { openArchiveDatabase } from "../storage/open-archive-database.js";
 import { setMeta } from "../storage/thread-directory-store.js";
 import { loginWithQr, persistSessionCredentials, type QrProgress } from "../zalo/zalo-session-login.js";
@@ -20,7 +21,7 @@ const dataDir = resolveDataDir(env);
 fs.mkdirSync(dataDir, { recursive: true });
 // Cùng khóa với daemon: daemon đang chạy thì từ chối, không để hai nơi cùng đăng nhập
 const releaseLock = acquireSingleInstanceLock(path.join(dataDir, "daemon.lock"));
-const { secrets } = loadOrCreateAppSecrets(dataDir, env.CREDENTIALS_ENCRYPTION_KEY);
+const { secrets } = loadOrCreateAppSecrets(dataDir, env.CREDENTIALS_ENCRYPTION_KEY, { protector: platformSecretProtector(), enabled: env.SECRETS_DPAPI_ENABLED });
 const qrImageFile = path.join(dataDir, "qr-login.png");
 
 function openImage(file: string): void {

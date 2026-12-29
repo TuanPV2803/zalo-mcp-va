@@ -25,7 +25,7 @@ function setup() {
   upsertMessage(db, sampleMessage(), { source: "live", receivedAt: NOW.toISOString() });
   const ctx = {
     db,
-    env: parseEnv({ DATA_DIR: dataDir }),
+    env: parseEnv({ DATA_DIR: dataDir, SEND_FILES_DIR: docs }),
     readOnly: false,
     now: () => NOW,
     mediaRoot,

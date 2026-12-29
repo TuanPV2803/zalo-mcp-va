@@ -21,7 +21,8 @@ import { sendBatchTool } from "./send-batch-tool-handler.js";
 import { FORMAT_HELP } from "./send-text-format-help.js";
 import { safeToolHandler } from "./tool-result.js";
 
-const SENDS = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const;
+/** Người khác nhận được tin và không lấy lại chắc chắn được: đánh dấu phá hủy để ứng dụng Claude hỏi người dùng trước khi gọi */
+const SENDS = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } as const;
 const LOCAL = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
 const threadId = z.string().min(1).max(64);
 const text = z.string().min(1).max(MAX_TEXT_LENGTH);
@@ -53,7 +54,7 @@ const batchMessages = z
   .array(
     z.object({
       text: text.optional().describe(`Chữ của tin này (có file thì đi SAU file). ${FORMAT_HELP}`),
-      file_paths: z.array(z.string().min(3).max(1000)).max(MAX_FILES).optional().describe("Đường dẫn tuyệt đối file trên máy này"),
+      file_paths: z.array(z.string().min(3).max(1000)).max(MAX_FILES).optional().describe("Đường dẫn tuyệt đối, chỉ nhận file trong thư mục gửi đi (xem send_file)"),
       attachment_ids: z.array(z.number().int().positive()).max(MAX_FILES).optional().describe("File đã có trong kho (số sau 'đính kèm #')"),
       as_file: z.boolean().optional().describe("true = ảnh / video cũng đi thành thẻ file"),
     }),

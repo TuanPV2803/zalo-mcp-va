@@ -42,7 +42,7 @@ function setup() {
   );
   db.prepare("UPDATE attachments SET status = 'done', local_path = '9f/9f57.xlsx'").run();
   const attId = (db.prepare("SELECT id FROM attachments LIMIT 1").get() as { id: number }).id;
-  return { root, db, docs, dirs: { mediaRoot, dataDir }, attId };
+  return { root, db, docs, dirs: { mediaRoot, dataDir, sendDir: docs }, attId };
 }
 
 describe("gửi file qua kho", () => {
@@ -69,6 +69,38 @@ describe("gửi file qua kho", () => {
     assert.match(err(resolveOutboxFiles(s.db, s.dirs, { paths: [path.join(s.dirs.dataDir, "accounts", "1", "archive.db")] })), /dữ liệu nội bộ của kho/);
     assert.match(err(resolveOutboxFiles(s.db, s.dirs, { attachmentIds: Array.from({ length: 11 }, (_, i) => i + 1) })), /tối đa 10 file/);
     assert.match(err(resolveOutboxFiles(s.db, s.dirs, {})), /Chưa có file/);
+    fs.rmSync(s.root, { recursive: true, force: true });
+  });
+
+  it("chỉ lấy file trong thư mục gửi đi: ngoài thư mục, đi vòng bằng .., symlink, đường dẫn mạng đều bị chặn; data/gui-di thì cho", () => {
+    const s = setup();
+    const err = (dirs: Parameters<typeof resolveOutboxFiles>[1], p: string) => {
+      const r = resolveOutboxFiles(s.db, dirs, { paths: [p] });
+      return "error" in r ? r.error : "";
+    };
+    const other = path.join(s.root, "Khac");
+    fs.mkdirSync(other);
+    fs.writeFileSync(path.join(other, "luong.xlsx"), "x");
+    assert.match(err(s.dirs, path.join(other, "luong.xlsx")), /ngoài thư mục được phép gửi/);
+    assert.match(err(s.dirs, `${s.docs}${path.sep}..${path.sep}Khac${path.sep}luong.xlsx`), /ngoài thư mục được phép gửi/);
+    // Thư mục có tên bắt đầu giống nhau không được tính là bên trong
+    fs.mkdirSync(`${s.docs}-rieng`);
+    fs.writeFileSync(path.join(`${s.docs}-rieng`, "a.pdf"), "x");
+    assert.match(err(s.dirs, path.join(`${s.docs}-rieng`, "a.pdf")), /ngoài thư mục được phép gửi/);
+    assert.match(err({ mediaRoot: s.dirs.mediaRoot, dataDir: s.dirs.dataDir }, path.join(s.docs, "bao-gia.pdf")), /ngoài thư mục được phép gửi/, "thiếu thư mục gửi đi thì đóng, không mở");
+
+    // junction trên Windows tạo được không cần quyền quản trị; nơi khác là symlink thư mục
+    fs.symlinkSync(other, path.join(s.docs, "lien-ket"), "junction");
+    assert.match(err(s.dirs, path.join(s.docs, "lien-ket", "luong.xlsx")), /ngoài thư mục được phép gửi/);
+    fs.symlinkSync(path.join(s.dirs.dataDir, "accounts", "1"), path.join(s.docs, "kho"), "junction");
+    assert.match(err(s.dirs, path.join(s.docs, "kho", "archive.db")), /dữ liệu nội bộ của kho/);
+
+    const guiDi = path.join(s.dirs.dataDir, "gui-di");
+    fs.mkdirSync(guiDi);
+    fs.writeFileSync(path.join(guiDi, "anh.png"), PNG);
+    assert.equal(err({ ...s.dirs, sendDir: guiDi }, path.join(guiDi, "anh.png")), "");
+    // Trỏ nhầm thư mục gửi đi vào cả thư mục dữ liệu cũng không mở được DB
+    assert.match(err({ ...s.dirs, sendDir: s.dirs.dataDir }, path.join(s.dirs.dataDir, "accounts", "1", "archive.db")), /dữ liệu nội bộ của kho/);
     fs.rmSync(s.root, { recursive: true, force: true });
   });
 

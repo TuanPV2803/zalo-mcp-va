@@ -25,6 +25,13 @@ export function resolveDataDir(env: AppEnv): string {
   return path.isAbsolute(env.DATA_DIR) ? env.DATA_DIR : path.resolve(PROJECT_ROOT, env.DATA_DIR);
 }
 
+/** Thư mục DUY NHẤT ngoài kho mà lệnh gửi file của MCP được lấy file (mặc định `data/gui-di`) */
+export const defaultSendFilesDir = (dataDir: string): string => path.join(dataDir, "gui-di");
+
+export function resolveSendFilesDir(env: AppEnv): string {
+  return env.SEND_FILES_DIR ? path.resolve(PROJECT_ROOT, env.SEND_FILES_DIR) : defaultSendFilesDir(resolveDataDir(env));
+}
+
 export function accountPaths(dataDir: string, accountId: string): AccountPaths {
   if (!ACCOUNT_ID_PATTERN.test(accountId)) throw new Error(`Tên nick không hợp lệ: ${accountId}`);
   const root = path.join(dataDir, "accounts", accountId);

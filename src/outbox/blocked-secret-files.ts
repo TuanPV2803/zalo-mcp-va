@@ -25,8 +25,9 @@ const TEMPLATE_SUFFIX = /\.(example|sample|template|dist)$/i;
 
 /** Lý do chặn (null = gửi được). `filePath` là đường dẫn tuyệt đối trên máy */
 export function secretFileReason(filePath: string): string | null {
-  const name = path.basename(filePath).toLowerCase();
-  const dirs = path.dirname(filePath).toLowerCase().split(/[\\/]+/);
+  // Tách cả "/" lẫn "\\" ở mọi hệ điều hành: đường dẫn Windows không lọt khi chạy trên máy khác
+  const dirs = filePath.toLowerCase().split(/[\\/]+/);
+  const name = dirs.pop() ?? "";
   if (dirs.some((d) => SECRET_DIRS.has(d))) return "nằm trong thư mục cất khóa / mật khẩu";
   if ((name === ".env" || name.startsWith(".env.")) && !TEMPLATE_SUFFIX.test(name)) return "file biến môi trường (.env) thường chứa mật khẩu, khóa API";
   if (SECRET_NAMES.has(name)) return "file chứa mật khẩu / thông tin đăng nhập";

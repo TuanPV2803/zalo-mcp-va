@@ -106,7 +106,7 @@ export function lookupPhonesTool(ctx: SendToolContext, args: LookupPhonesArgs): 
   return toolOk([...summary, "", list ? wrapUntrustedContent(list, "kết quả tra số") : "(không có số hợp lệ)", "", hint].join("\n"));
 }
 
-const SENDS = { readOnlyHint: false, destructiveHint: false, openWorldHint: true } as const;
+const SENDS = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } as const;
 
 export function registerPhoneLookupTool(server: McpServer, ctx: SendToolContext): void {
   server.registerTool(

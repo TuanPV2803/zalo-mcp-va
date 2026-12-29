@@ -1,4 +1,4 @@
-import { resolveDataDir } from "../config/account-paths.js";
+import { resolveDataDir, resolveSendFilesDir } from "../config/account-paths.js";
 import { enqueueBatch, type BatchPart } from "../outbox/enqueue-batch-request.js";
 import { resolveOutboxFiles } from "../outbox/resolve-outbox-files.js";
 import { stageFilesForLater, sweepStagedFiles } from "../outbox/stage-scheduled-outbox-files.js";
@@ -89,7 +89,7 @@ function resolveAllFiles(ctx: SendToolContext, messagesOf: BatchMessageArg[][]):
         continue;
       }
       if (!ctx.mediaRoot) return { error: "Chưa có nick Zalo nào để gửi file." };
-      const r = resolveOutboxFiles(ctx.db, { mediaRoot: ctx.mediaRoot, dataDir: resolveDataDir(ctx.env) }, { paths: m.file_paths, attachmentIds: m.attachment_ids });
+      const r = resolveOutboxFiles(ctx.db, { mediaRoot: ctx.mediaRoot, dataDir: resolveDataDir(ctx.env), sendDir: resolveSendFilesDir(ctx.env) }, { paths: m.file_paths, attachmentIds: m.attachment_ids });
       if ("error" in r) return { error: r.error };
       // as_file: ảnh / video cũng đi thành thẻ file, như send_file
       const files = m.as_file ? r.files.map((f) => ({ ...f, kind: "file" as const })) : r.files;

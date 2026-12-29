@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Hono } from "hono";
 import type { DashboardAppContext, DashboardContext } from "./dashboard-context.js";
+import { isUnsafeRequestPath } from "./reject-unsafe-request-path.js";
 import { hostGuard, requireJsonBody, requireSession } from "./dashboard-security-middleware.js";
 import { accountAndSessionRoutes } from "./routes/account-and-session-routes.js";
 import { appVersionRoute } from "./routes/app-version-route.js";
@@ -144,5 +145,8 @@ export function createDashboardApp(
       "cache-control": isAsset ? "public, max-age=31536000, immutable" : "no-store",
     });
   });
+  // Bọc ngoài bộ định tuyến: đường dẫn bất thường bị từ chối trước khi Hono chọn middleware / route
+  const route = app.fetch;
+  app.fetch = (req, ...rest) => (isUnsafeRequestPath(req.url) ? new Response("Đường dẫn không hợp lệ", { status: 400 }) : route(req, ...rest));
   return app;
 }

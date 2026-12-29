@@ -1,3 +1,4 @@
+import { isIPv4 } from "node:net";
 import { IANAZone } from "luxon";
 import { z } from "zod";
 
@@ -98,6 +99,12 @@ export const envSchema = z
     ZALO_PC_DATA_DIR: z.string().min(1).optional(),
     LOCALAPPDATA: z.string().min(1).optional(),
 
+    /** Thư mục duy nhất ngoài kho mà send_file / send_batch được lấy file. Bỏ trống = `gui-di` trong DATA_DIR */
+    SEND_FILES_DIR: z.string().min(1).optional(),
+
+    /** Windows: khóa mã hóa cookie được DPAPI gắn với tài khoản Windows đang dùng. false = để chữ thường như bản gốc */
+    SECRETS_DPAPI_ENABLED: flag(true),
+
     // Cổng gửi - MẶC ĐỊNH (dashboard sửa được, phần sửa lưu trong DB và đè lên đây).
     // Tin lẻ: chỉ cách nhau tối thiểu vài giây. Lô (gửi nhiều người): nhịp ngẫu nhiên,
     // khung giờ riêng (không trần ngày), gửi được tới cả người chưa kết bạn.
@@ -116,12 +123,17 @@ export const envSchema = z
     PHONE_LOOKUP_MAX_GAP_SECONDS: int(20, 1, 3600),
 
     // Dashboard web (chạy cùng daemon). Mật khẩu tạo trên dashboard ở lần mở đầu tiên.
-    DASHBOARD_HOST: z.string().min(1).default("127.0.0.1"),
+    // Chỉ nhận địa chỉ của chính máy này: kho chứa toàn bộ tin nhắn, không mở ra mạng dù cấu hình nhầm.
+    DASHBOARD_HOST: z
+      .string()
+      .default("127.0.0.1")
+      .refine((h) => h === "localhost" || (isIPv4(h) && h.startsWith("127.")), "chỉ nhận 127.0.0.1 hoặc localhost (không mở dashboard ra mạng)"),
     DASHBOARD_PORT: int(3210, 1, 65535),
     // Dashboard tự cập nhật (SSE): khi có tab đang mở, dò kho tìm tin / cảm xúc / file mới mỗi chừng này ms
     DASHBOARD_LIVE_CHECK_MS: int(1000, 200, 60_000),
     // Hỏi GitHub Release xem có bản mới không (dashboard hiện nút "Có bản mới", sync_status của MCP nhắc). Tắt = không hỏi
-    UPDATE_CHECK_ENABLED: flag(true),
+    // Bản vá bảo mật: mặc định TẮT để không có kết nối nào ngoài Zalo khi người dùng chưa bật
+    UPDATE_CHECK_ENABLED: flag(false),
     UPDATE_CHECK_INTERVAL_HOURS: int(1, 1, 168),
   })
   .refine((e) => e.SEND_BATCH_MIN_GAP_SECONDS <= e.SEND_BATCH_MAX_GAP_SECONDS, {

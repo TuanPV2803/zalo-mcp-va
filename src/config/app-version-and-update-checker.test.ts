@@ -12,7 +12,7 @@ describe("thông tin giới thiệu từ package.json", () => {
 
   it("package.json của repo có đủ phiên bản, tác giả và link repo GitHub", () => {
     const a = appAbout();
-    assert.match(a.version, /^\d+\.\d+\.\d+$/);
+    assert.match(a.version, /^\d+\.\d+\.\d+(-va\.\d+)?$/); // hậu tố -va.N: bản vá bảo mật trên nền bản gốc
     assert.ok(a.authorName, "có tên tác giả");
     assert.match(a.authorUrl ?? "", /^https:\/\/github\.com\//);
     assert.match(a.repoUrl ?? "", /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/);

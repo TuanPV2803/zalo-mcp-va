@@ -28,6 +28,13 @@ describe("parseEnv", () => {
       "media.tenor.com",
     ]);
     assert.equal(env.CREDENTIALS_ENCRYPTION_KEY, undefined);
+    assert.equal(env.UPDATE_CHECK_ENABLED, false);
+    assert.equal(env.SECRETS_DPAPI_ENABLED, true);
+  });
+
+  it("dashboard chỉ nhận địa chỉ của chính máy này", () => {
+    for (const h of ["127.0.0.1", "127.0.0.2", "localhost"]) assert.equal(parseEnv({ DASHBOARD_HOST: h }).DASHBOARD_HOST, h);
+    for (const h of ["0.0.0.0", "::", "192.168.1.5", "127.evil.com", "example.com"]) assert.throws(() => parseEnv({ DASHBOARD_HOST: h }), /DASHBOARD_HOST/, h);
   });
 
   it('chuỗi "false" là false thật (không như z.coerce.boolean)', () => {

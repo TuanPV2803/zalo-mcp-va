@@ -193,9 +193,13 @@ describe("dashboard API", () => {
     assert.equal((await s.call("/api/threads/khong-co/shared", { cookie })).status, 404);
   });
 
-  it("tự cập nhật (SSE): báo sẵn sàng, có tin mới thì gửi sự kiện change kèm hội thoại", async () => {
+  it("tự cập nhật (SSE): báo sẵn sàng, có tin mới thì gửi sự kiện change kèm hội thoại", async (t) => {
     const s = await setup();
     const cookie = await login(s);
+    // Mọi đồng hồ của luồng SSE đều unref (daemon sống nhờ server đang nghe). Test không mở server nên phải tự giữ vòng lặp,
+    // không thì Node 22 thoát giữa chừng và hủy các test sau.
+    const keepAlive = setInterval(() => {}, 1_000);
+    t.after(() => clearInterval(keepAlive));
     const res = await s.call("/api/events", { cookie });
     assert.equal(res.status, 200);
     assert.match(res.headers.get("content-type") ?? "", /text\/event-stream/);

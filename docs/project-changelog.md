@@ -264,3 +264,7 @@ Bản gọn theo tính năng. Ví dụ và số liệu chỉ mô tả hành vi, 
 - Các lệnh gửi của MCP (`send_message`, `schedule_message`, `draft_message`, `send_file`) nhắc được cả nhóm như chọn "Báo cho cả
   nhóm" của Zalo: viết `@All` trong tin và khai báo `{ user_id: "all", text: "@All" }` trong `mentions`. Mỗi tin một lần, vẫn nhắc
   thêm từng người trong cùng tin được.
+
+## 0.10.0-va.1: bản vá bảo mật (không phải bản của tác giả)
+
+- Xem `ban-va-bao-mat.md`.

@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadOrImportAccountRegistry } from "../accounts/load-or-import-account-registry.js";
-import { resolveDataDir } from "../config/account-paths.js";
+import { resolveDataDir, resolveSendFilesDir } from "../config/account-paths.js";
 import { loadOrCreateAppSecrets } from "../config/app-secrets-store.js";
 import { appAbout, appVersion, createAppUpdateChecker } from "../config/app-version-and-update-checker.js";
 import { getEnv } from "../config/env.js";
@@ -15,6 +15,7 @@ import { dashboardPasswordFile } from "../dashboard/dashboard-password-store.js"
 import { startDashboardServer } from "../dashboard/start-dashboard-server.js";
 import { createLogger } from "../shared/logger.js";
 import { acquireSingleInstanceLock } from "../shared/single-instance-lock.js";
+import { platformSecretProtector } from "../shared/windows-dpapi-key-protector.js";
 
 const env = getEnv();
 const dataDir = resolveDataDir(env);
@@ -25,7 +26,31 @@ const version = appVersion();
 // MỘT daemon cho cả thư mục data: hai daemon sẽ chạy hai listener cho cùng một nick
 const releaseLock = acquireSingleInstanceLock(path.join(dataDir, "daemon.lock"));
 
-const { secrets, created, legacyMismatch } = loadOrCreateAppSecrets(dataDir, env.CREDENTIALS_ENCRYPTION_KEY);
+// Daemon thường chạy ẩn: không mở được khóa thì phải để lại lý do trong data/logs/daemon.log
+const loadSecrets = () => {
+  try {
+    return loadOrCreateAppSecrets(dataDir, env.CREDENTIALS_ENCRYPTION_KEY, { protector: platformSecretProtector(), enabled: env.SECRETS_DPAPI_ENABLED });
+  } catch (err) {
+    log.error({ err }, "Không đọc được khóa của app - daemon dừng");
+    releaseLock();
+    return null;
+  }
+};
+const loaded = loadSecrets();
+if (!loaded) {
+  // Cho pino kịp ghi log ra file
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  process.exit(1);
+}
+const { secrets, created, legacyMismatch, storage, protectError } = loaded;
+if (storage === "dpapi") log.info("Khóa mã hóa cookie đang được bảo vệ bằng tài khoản Windows (DPAPI)");
+if (storage === "plain_dpapi_failed") log.warn({ protectError }, "Không bọc được khóa bằng DPAPI - khóa đang ở dạng chữ thường trong data/app-secrets.json, giữ kỹ thư mục data");
+try {
+  fs.mkdirSync(resolveSendFilesDir(env), { recursive: true });
+} catch (err) {
+  // Ổ rời chưa cắm...: chỉ mất phần gửi file từ thư mục này, daemon vẫn phải chạy để lưu tin
+  log.warn({ err }, "Không tạo được thư mục gửi đi (SEND_FILES_DIR)");
+}
 if (created) log.info("Đã tạo khóa mã hóa của app (data/app-secrets.json) - đừng xóa file này, sẽ mất cookie đã lưu");
 if (legacyMismatch) log.warn("CREDENTIALS_ENCRYPTION_KEY trong .env khác khóa đang dùng (data/app-secrets.json) - dòng trong .env không còn tác dụng, xóa đi");
 

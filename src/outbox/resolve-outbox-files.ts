@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { OutboxFile } from "../storage/outbox-item-mapping.js";
+import { defaultSendFilesDir } from "../config/account-paths.js";
 import { secretFileReason } from "./blocked-secret-files.js";
 
 /**
- * File gửi kèm tin (lệnh MCP `send_file`): đường dẫn tuyệt đối trên máy này, hoặc file đã có trong kho (số đính kèm #N ở
+ * File gửi kèm tin (lệnh MCP `send_file`): đường dẫn tuyệt đối trong thư mục gửi đi (SEND_FILES_DIR), hoặc file đã có trong kho (số đính kèm #N ở
  * read_thread). Kiểm ngay lúc xếp hàng (có thật, là file, có đuôi, không quá cỡ, không phải file bí mật) rồi chụp lại
  * đường dẫn + tên hiển thị + cỡ; daemon đọc file lúc gửi.
  */
@@ -20,20 +21,62 @@ export const fileKind = (name: string): OutboxFile["kind"] => {
   return IMAGE_EXT.has(ext) ? "image" : VIDEO_EXT.has(ext) ? "video" : "file";
 };
 
+const INTERNAL = "dữ liệu nội bộ của kho (DB, đăng nhập, nhật ký)";
+
 const inside = (dir: string, p: string) => {
   const rel = path.relative(path.resolve(dir), path.resolve(p));
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 };
 
 /** Nơi cất file: thư mục dữ liệu của kho (DB chứa toàn bộ tin, credential, nhật ký thô) là nội bộ, trừ thư mục media */
-type Dirs = { mediaRoot: string; dataDir: string };
+type Dirs = {
+  mediaRoot: string;
+  dataDir: string;
+  /** Thư mục được phép lấy file để gửi; thiếu thì mọi đường dẫn trên máy bị từ chối (chỉ gửi được file trong kho) */
+  sendDir?: string;
+};
 
-/** Một file trên máy -> mục gửi, hoặc lý do không gửi được */
-function fromPath(filePath: string, name: string, dirs: Dirs): OutboxFile | string {
-  if (!path.isAbsolute(filePath)) return `"${filePath}" không phải đường dẫn tuyệt đối`;
-  if (inside(dirs.dataDir, filePath) && !inside(dirs.mediaRoot, filePath)) return `"${name}" bị chặn: dữ liệu nội bộ của kho (DB, đăng nhập, nhật ký)`;
+/** Dữ liệu nội bộ của kho: mọi thứ trong thư mục dữ liệu trừ media và thư mục gửi đi mặc định */
+const isInternal = (dirs: Dirs, p: string) =>
+  inside(dirs.dataDir, p) && !inside(dirs.mediaRoot, p) && !inside(defaultSendFilesDir(dirs.dataDir), p);
+
+const realOrSelf = (p: string) => {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return p;
+  }
+};
+
+/**
+ * File người dùng / Claude chỉ bằng đường dẫn: chỉ nhận trong thư mục gửi đi (hoặc media của kho). Kiểm chữ của đường dẫn
+ * TRƯỚC khi chạm đĩa (đường dẫn mạng \\\\máy\\... không bị mở), rồi kiểm lại đường dẫn thật để symlink / junction không dẫn ra ngoài.
+ */
+function fromLocalPath(filePath: string, dirs: Dirs): OutboxFile | string {
+  const name = path.basename(filePath);
   const secret = secretFileReason(filePath);
   if (secret) return `"${name}" bị chặn: ${secret}`;
+  if (!path.isAbsolute(filePath)) return `"${filePath}" không phải đường dẫn tuyệt đối`;
+  if (isInternal(dirs, filePath)) return `"${name}" bị chặn: ${INTERNAL}`;
+  const allowed = [dirs.mediaRoot, ...(dirs.sendDir ? [dirs.sendDir] : [])];
+  const outside = `"${name}" bị chặn: nằm ngoài thư mục được phép gửi${dirs.sendDir ? ` (${dirs.sendDir}) - người dùng phải tự chép file vào đó` : ""}`;
+  if (!allowed.some((d) => inside(d, filePath))) return outside;
+  let real: string;
+  try {
+    real = fs.realpathSync(filePath);
+  } catch {
+    return `không thấy file "${filePath}"`;
+  }
+  const realDirs: Dirs = { mediaRoot: realOrSelf(dirs.mediaRoot), dataDir: realOrSelf(dirs.dataDir) };
+  if (isInternal(realDirs, real)) return `"${name}" bị chặn: ${INTERNAL}`;
+  if (!allowed.some((d) => inside(realOrSelf(d), real))) return outside;
+  const realSecret = secretFileReason(real);
+  if (realSecret) return `"${name}" bị chặn: ${realSecret}`;
+  return toOutboxFile(real, name);
+}
+
+/** File đã qua kiểm đường dẫn -> mục gửi, hoặc lý do không gửi được */
+function toOutboxFile(filePath: string, name: string): OutboxFile | string {
   if (!path.extname(name)) return `"${name}" không có đuôi file - Zalo cần đuôi để biết loại file`;
   let stat: fs.Stats;
   try {
@@ -57,7 +100,11 @@ function fromArchive(db: DatabaseSync, dirs: Dirs, id: number): OutboxFile | str
   if (a.status !== "done" || !a.local_path) return `đính kèm #${id} chưa tải về kho (trạng thái ${a.status})`;
   const ext = path.extname(a.local_path);
   const name = a.file_name && path.extname(a.file_name) ? path.basename(a.file_name) : `${a.kind}-${id}${ext}`;
-  return fromPath(path.resolve(dirs.mediaRoot, a.local_path), name, dirs);
+  const file = path.resolve(dirs.mediaRoot, a.local_path);
+  if (!inside(dirs.mediaRoot, file)) return `đính kèm #${id} trỏ ra ngoài kho`;
+  const secret = secretFileReason(file);
+  if (secret) return `"${name}" bị chặn: ${secret}`;
+  return toOutboxFile(file, name);
 }
 
 export function resolveOutboxFiles(
@@ -70,7 +117,7 @@ export function resolveOutboxFiles(
   if (paths.length + ids.length === 0) return { error: "Chưa có file nào để gửi." };
   if (paths.length + ids.length > MAX_FILES) return { error: `Mỗi lần gửi tối đa ${MAX_FILES} file.` };
   const out: OutboxFile[] = [];
-  for (const r of [...paths.map((p) => fromPath(p, path.basename(p), dirs)), ...ids.map((id) => fromArchive(db, dirs, id))]) {
+  for (const r of [...paths.map((p) => fromLocalPath(p, dirs)), ...ids.map((id) => fromArchive(db, dirs, id))]) {
     if (typeof r === "string") return { error: `Không gửi: ${r}. Không xếp tin nào.` };
     out.push(r);
   }

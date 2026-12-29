@@ -24,8 +24,8 @@ function seededDb() {
   return db;
 }
 
-async function connectClient(db = seededDb(), readOnly = false, outboxFilesDir?: string) {
-  const server = createArchiveMcpServer({ db, env, mediaRoot: "/media", accountId: "test", readOnly, outboxFilesDir });
+async function connectClient(db = seededDb(), readOnly = false, outboxFilesDir?: string, sendDir?: string) {
+  const server = createArchiveMcpServer({ db, env: sendDir ? { ...env, SEND_FILES_DIR: sendDir } : env, mediaRoot: "/media", accountId: "test", readOnly, outboxFilesDir });
   const [clientT, serverT] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "0" });
   await Promise.all([server.connect(serverT), client.connect(clientT)]);
@@ -62,7 +62,12 @@ describe("MCP server kho", () => {
     // Thu hồi đánh dấu phá hủy: ứng dụng của người dùng hỏi duyệt trước mỗi lần gọi
     assert.equal(tools.find((t) => t.name === "recall_message")?.annotations?.destructiveHint, true);
     // Gửi file cũng vậy: người dùng thấy người nhận + file + chữ và bấm duyệt mỗi lần
-    assert.equal(tools.find((t) => t.name === "send_file")?.annotations?.destructiveHint, true);
+    // Mọi lệnh ra tới người khác trên Zalo đều phải mang dấu để ứng dụng Claude hỏi trước
+    for (const t of tools.filter((x) => x.annotations?.openWorldHint)) assert.equal(t.annotations?.destructiveHint, true, t.name);
+    assert.deepEqual(
+      tools.filter((x) => x.annotations?.openWorldHint).map((x) => x.name).sort(),
+      ["forward_message", "lookup_phones", "react_to_message", "recall_message", "schedule_message", "send_batch", "send_file", "send_message"],
+    );
   });
 
   it("lời dặn chung cho mọi Claude: xem trước bằng preview_message, gọn dưới 2000 ký tự; preview_message dựng bản xem trước", async () => {
@@ -128,11 +133,11 @@ describe("MCP server kho", () => {
   });
 
   it("send_file: file bí mật bị chặn trước mọi thứ; daemon không chạy thì báo lỗi; không xếp gì vào hàng đợi", async () => {
-    const { client, db } = await connectClient();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-file-"));
+    const { client, db } = await connectClient(seededDb(), false, undefined, dir);
     const secret = await client.callTool({ name: "send_file", arguments: { thread_id: "u-lan", file_paths: ["C:\\Users\\a\\.env"] } });
     assert.equal(secret.isError, true);
     assert.match(textOf(secret), /bị chặn: file biến môi trường/);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-file-"));
     fs.writeFileSync(path.join(dir, "bao-gia.pdf"), "pdf");
     const down = await client.callTool({ name: "send_file", arguments: { thread_id: "u-lan", file_paths: [path.join(dir, "bao-gia.pdf")] } });
     assert.match(textOf(down), /Daemon chưa sẵn sàng/);
@@ -143,7 +148,7 @@ describe("MCP server kho", () => {
   it("send_file có send_date + send_time: hẹn giờ (không cần daemon đang chạy), file chép sang chỗ riêng, thiếu giờ thì báo lỗi", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-hen-"));
     const staging = path.join(dir, "outbox-files");
-    const { client, db } = await connectClient(seededDb(), false, staging);
+    const { client, db } = await connectClient(seededDb(), false, staging, dir);
     const photos = ["a.jpg", "b.png"].map((n) => path.join(dir, n));
     for (const p of photos) fs.writeFileSync(p, "anh");
     const tomorrow = DateTime.now().setZone(env.ARCHIVE_TIMEZONE).plus({ days: 1 }).toFormat("yyyy-LL-dd");

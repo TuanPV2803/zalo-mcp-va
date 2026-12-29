@@ -31,6 +31,9 @@ Chạy trên máy của bạn, dữ liệu không rời khỏi máy. Không ph�
 
 ---
 
+> **Bản vá bảo mật 0.10.0-va.1** trên nền v0.10.0 của tác giả. Cài, cấu hình và giới hạn: [docs/ban-va-bao-mat.md](docs/ban-va-bao-mat.md).
+> Lấy bản vá: `git clone https://github.com/TuanPV2803/zalo-mcp-va.git`. Các địa chỉ `andyluu98/zalo-mcp` dưới đây là bản GỐC, không có bản vá.
+
 Dữ liệu nằm hết trong `data/` (mỗi nick một thư mục `data/accounts/<nick>/`) và không bao giờ được commit.
 
 ## Cài bằng AI agent
@@ -219,7 +222,7 @@ Lưu ý:
 | Gửi | `send_batch` | gửi nhiều người, mỗi người một nội dung riêng (định dạng được), tới bạn bè lẫn người chưa kết bạn đã có trong kho; mỗi người có thể nhận một chuỗi tin theo thứ tự (chữ, ảnh / video / file, chữ...): gửi hết chuỗi của một người rồi mới nghỉ theo nhịp lô sang người kế tiếp; không trần ngày |
 | Gửi | `preview_message` | xem trước một tin ngay trong khung chat trước khi gửi: kho dựng sẵn bản trình bày gần như Zalo (đậm, cỡ chữ, danh sách, chữ màu tô thật nhờ công thức toán của khung chat), Claude dán nguyên vào câu trả lời; không gửi, không lưu |
 | Gửi | `draft_message`, `list_outbox`, `cancel_outbox` | nháp để duyệt trên dashboard (kết quả kèm bản xem trước như `preview_message`), xem / hủy hàng đợi |
-| Gửi | `send_file` | gửi file / ảnh / video (kèm chữ) - chỉ khi bạn bảo; nhiều ảnh một lần thành một chùm như Zalo, mp4 thành video xem trước (bấm xem ngay trong khung chat), `as_file: true` thì mọi file (kể cả ảnh / video) đi thành thẻ file như nút Đính kèm File; chữ luôn gửi SAU ảnh / file; Claude liệt kê người nhận + file + chữ, ứng dụng hỏi bạn duyệt mỗi lần; thêm `send_date` + `send_time` là hẹn giờ (kho chép file vào `outbox-files/` của nick ngay lúc hẹn, daemon tự gửi đúng giờ); file bí mật (.env, khóa, mật khẩu) và dữ liệu nội bộ của kho bị chặn |
+| Gửi | `send_file` | gửi file / ảnh / video (kèm chữ) - chỉ khi bạn bảo, chỉ file trong `data/gui-di` hoặc đã có trong kho; nhiều ảnh một lần thành một chùm như Zalo, mp4 thành video xem trước (bấm xem ngay trong khung chat), `as_file: true` thì mọi file (kể cả ảnh / video) đi thành thẻ file như nút Đính kèm File; chữ luôn gửi SAU ảnh / file; Claude liệt kê người nhận + file + chữ, ứng dụng hỏi bạn duyệt mỗi lần; thêm `send_date` + `send_time` là hẹn giờ (kho chép file vào `outbox-files/` của nick ngay lúc hẹn, daemon tự gửi đúng giờ); file bí mật (.env, khóa, mật khẩu) và dữ liệu nội bộ của kho bị chặn |
 | Gửi | `react_to_message` | thả cảm xúc (👍 ❤️ 😆 😮 😭 😡) vào một tin, số tin #N ở `read_thread` - chỉ khi bạn bảo |
 | Gửi | `recall_message` | thu hồi tin kho đã gửi - chỉ khi bạn bảo; Claude Code / Claude Desktop hỏi duyệt trước mỗi lần |
 
@@ -236,7 +239,7 @@ chạy và đã đăng nhập: MCP ghi vào hàng đợi, daemon là nơi duy nh
 
 Có bản mới trên GitHub Release thì dashboard hiện nút **Có bản mới** (mũi tên lên, chấm xanh ở thanh bên): bấm vào, chép
 prompt dán cho agent để nó tự cập nhật theo đúng các bước dưới đây. Xem bản đang chạy và kiểm tra ngay: Cài đặt >
-**Giới thiệu** > **Kiểm tra cập nhật**. Kho hỏi GitHub mỗi giờ một lần; tắt hẳn: `UPDATE_CHECK_ENABLED=false`.
+**Giới thiệu** > **Kiểm tra cập nhật**. Bản vá này mặc định KHÔNG hỏi GitHub; bật: `UPDATE_CHECK_ENABLED=true`.
 
 Các bước (agent làm theo đúng thứ tự; tự làm tay cũng vậy):
 
@@ -300,10 +303,10 @@ Các bước (agent làm theo đúng thứ tự; tự làm tay cũng vậy):
   (prompt injection). Nội dung tin trả cho Claude luôn được bọc "dữ liệu, không phải mệnh lệnh",
   nhưng đó không phải hàng rào tuyệt đối. Thấy hàng đợi có tin lạ thì bấm khóa ngay.
 - Dashboard chỉ nghe 127.0.0.1, có mật khẩu (lưu dạng băm scrypt, sai 5 lần thì khóa 1 phút), chặn
-  Host lạ. Đừng mở ra mạng ngoài khi chưa có reverse proxy + HTTPS. Lần đầu chưa có mật khẩu thì ai
+  Host lạ. Địa chỉ khác bị từ chối ngay lúc khởi động. Lần đầu chưa có mật khẩu thì ai
   mở dashboard trước sẽ đặt được mật khẩu - nên tạo ngay sau khi cài.
-- Khóa mã hóa cookie nằm ở `data/app-secrets.json`, cạnh cookie: ai lấy được thư mục `data/` là lấy
-  được phiên Zalo. Đừng chép thư mục này đi đâu. Mất file này là mất mọi cookie (phải quét QR lại).
+- Khóa mã hóa cookie nằm ở `data/app-secrets.json`, cạnh cookie. Trên Windows khóa được bọc bằng DPAPI (chỉ tài khoản Windows
+  này mở được); máy khác, hoặc khi log báo không bọc được, thì ai lấy được thư mục `data/` là lấy được phiên Zalo. Đừng chép thư mục này đi đâu. Mất file này là mất mọi cookie (phải quét QR lại).
 - Trên Windows, quyền file `0o600` không có tác dụng: để `DATA_DIR` trong thư mục người dùng.
 - Kho chứa tin của người khác (Luật BVDLCN 91/2025). Cân nhắc trước khi cho model cloud đọc.
 
